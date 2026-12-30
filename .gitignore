@@ -1,0 +1,21 @@
+# Ignore everything, then allow only the files meant to be public.
+*
+!.gitignore
+!/README.md
+!/LICENSE
+!/PRIVACY.md
+!/SECURITY.md
+!/publish.sh
+!/docs/
+!/docs/index.html
+!/docs/.nojekyll
+!/src/
+!/src/app.js
+!/src/engine.js
+!/src/body.html
+!/src/style.css
+!/src/sample-sales.csv
+!/tools/
+!/tools/build.py
+!/tools/check.py
+!/tools/make_sample.py

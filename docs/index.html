@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-aa63/UNQh48b+g8nk/b7xBmcB7GFIAgKjyNGc41mLqI='; style-src 'sha256-/5pOq+UvADkgomeF6wf91Piv56podHyZNGngUjEJfds='; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diamond value estimator</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#070f26);--ink:light-dark(#0b1f4b,#eef2ff);--soft:light-dark(#53607f,#a9b4d3);--line:light-dark(#d5dae6,#2a3760);--band:light-dark(#0b1f4b,#0d1a3d);--panel:light-dark(#fff,#111d42);--hot:light-dark(#d10d56,#ff5c97);--dot:light-dark(#b4bccf,#4a5987);--close:light-dark(#0b1f4b,#dfe6ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:system-ui,sans-serif;font-weight:700;line-height:1.1;margin:0}
+h1{font-size:clamp(28px,4vw,40px)}h2{font-size:24px}
+p{margin:0;max-width:68ch}.soft{color:var(--soft)}small,.small{font-size:14px}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+header{background:var(--band);color:#fff}header .in>p{color:#cdd6f0;margin-top:8px}
+.tool{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px;margin-top:24px}
+.panel{background:var(--panel);color:var(--ink);padding:clamp(18px,2.5vw,28px);border-radius:6px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+label{display:block;font-weight:600}label small{display:block;font-weight:400;color:var(--soft);line-height:1.35;margin-top:4px}
+input:not([type=file]),select{display:block;width:100%;height:46px;margin-top:4px;padding:0 10px;font:400 16px system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--soft);border-radius:4px}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button,.file{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;font:600 16px system-ui,sans-serif;color:var(--ink);background:none;border:1px solid var(--ink);border-radius:4px;cursor:pointer}
+summary{cursor:pointer;font-weight:600;padding:12px 0}details{margin-top:12px}details p{margin-bottom:12px}
+#result{display:flex;flex-direction:column;gap:16px}
+.top{display:flex;justify-content:space-between;gap:16px}.top svg{width:clamp(80px,14vw,128px);flex:none;color:var(--ink)}
+.big{font-size:clamp(46px,7vw,76px);color:var(--hot);font-variant-numeric:tabular-nums}.big.no{font-size:32px}
+.rng{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border-top:1px solid var(--line);padding-top:14px}
+.rng b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.rng span{font-size:14px;color:var(--soft)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,5vw,64px)}
+section+section{border-top:1px solid var(--line)}h2+p{margin-top:6px}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.bar i{display:block;height:14px;position:relative;background:linear-gradient(var(--soft),var(--soft)) 50%/1px 100% no-repeat}
+.bar i::after{content:"";position:absolute;inset-block:0;left:var(--l);width:var(--w);background:var(--c);border-radius:var(--r)}
+.bar b{text-align:end;font-variant-numeric:tabular-nums}.list{margin-top:16px}
+#wrap{position:relative;margin-top:16px}#chart{width:100%;height:360px;display:block}#chart text{font:13px system-ui,sans-serif;fill:var(--soft)}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:4px;font-size:14px;max-width:230px}
+.key{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:10px;font-size:14px}.key span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-inline-end:7px}
+table{width:100%;border-collapse:collapse;margin-top:16px;font-variant-numeric:tabular-nums}th,td{text-align:start;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:14px;color:var(--soft);font-weight:600}
+a{color:inherit;text-underline-offset:3px}.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px;align-items:center}#file{position:absolute;opacity:0;width:1px;height:1px}#file:focus-visible+.file{outline:3px solid var(--hot);outline-offset:2px}
+[hidden]{display:none!important}code{overflow-wrap:anywhere;font-size:14px}
+@media(max-width:860px){.tool,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.bar{grid-template-columns:minmax(0,8em) minmax(0,1fr) 3.8em}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--soft)}}
+.push{margin-top:auto}.gap{margin-top:12px}.k1{--c:var(--hot)}.k2{--c:var(--close)}.k3{--c:var(--dot)}
+#notice{background:var(--hot);color:light-dark(#fff,#070f26);font-weight:600;padding:12px max(5vw,16px)}#notice p{max-width:1240px;margin:auto}
+footer{border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
+</style>
+</head>
+<body>
+<div id="notice" hidden><p id="noticetext"></p></div>
+<header class="band"><div class="in">
+  <h1>Diamond value estimator</h1>
+  <p id="intro"></p>
+  <div class="tool">
+    <form class="panel" id="form">
+      <div class="fields">
+        <label>Carat<input id="carat" type="number" inputmode="decimal" min="0.01" step="0.01" value="1.00"><small>Weight. Usually the biggest price driver.</small></label>
+        <label>Shape<select id="shape"></select><small>Round is the most common.</small></label>
+        <label>Color<select id="color"></select><small>D is colorless. Later letters look more yellow.</small></label>
+        <label>Clarity<select id="clarity"></select><small>How free of flaws it is. FL is flawless.</small></label>
+        <label>Grading report<select id="lab"><option value="GIA">GIA</option><option value="other">Another lab</option><option value="">None</option></select><small>GIA reports are the most trusted.</small></label>
+        <label>Origin<select id="origin"><option value="natural">Natural</option><option value="lab">Lab-grown</option><option value="treated">Treated or enhanced</option></select><small>Stated on the report.</small></label>
+      </div>
+      <details><summary>More report details</summary>
+        <p class="small soft">Kept with your copied summary. They don't change the estimate yet, because too few past sales list them.</p>
+        <div class="fields">
+          <label>Cut<select id="cut"><option value="">Not entered</option><option>Excellent</option><option>Very good</option><option>Good</option><option>Fair</option><option>Poor</option></select></label>
+          <label>Fluorescence<select id="fluor"><option value="">Not entered</option><option>None</option><option>Faint</option><option>Medium</option><option>Strong</option><option>Very strong</option></select></label>
+          <label>Polish<select id="polish"><option value="">Not entered</option><option>Excellent</option><option>Very good</option><option>Good</option><option>Fair</option><option>Poor</option></select></label>
+          <label>Symmetry<select id="symm"><option value="">Not entered</option><option>Excellent</option><option>Very good</option><option>Good</option><option>Fair</option><option>Poor</option></select></label>
+          <label>Measurements (mm)<input id="mm" placeholder="6.40 x 6.43 x 3.95"></label>
+          <label>Report number<input id="repno" inputmode="numeric"></label>
+        </div>
+      </details>
+    </form>
+    <div class="panel" id="result" aria-live="polite">
+      <div class="top"><div><p id="lead">Likely price</p><div class="big" id="likely"></div><p id="per" class="soft"></p></div><svg id="gem" viewBox="-54 -54 108 108" aria-hidden="true"></svg></div>
+      <div class="rng" id="rng"><div><span>Low</span><b id="low"></b></div><div><span>High</span><b id="high"></b></div><div><span>Confidence</span><b id="conf"></b></div></div>
+      <p id="why"></p>
+      <p id="net" class="small soft"></p>
+      <div class="row push"><button type="button" id="copy">Copy summary</button><span id="copied" class="small" role="status"></span></div>
+    </div>
+  </div>
+</div></header>
+<main>
+<section class="band" id="drivers"><div class="in two">
+  <div><h2>What moves the price</h2><p class="soft">Compared with the average diamond in the sales data.</p><div class="list" id="effects"></div></div>
+  <div><h2>What if one thing changed?</h2><p class="soft">Change in the likely price, everything else the same.</p><div class="list" id="whatif"></div></div>
+</div></section>
+<section class="band"><div class="in">
+  <h2>Where it sits among past sales</h2>
+  <div class="key"><span class="k1">Your diamond, with its range</span><span class="k2">Closest sales</span><span class="k3">Other sales</span></div>
+  <div id="wrap"><svg id="chart" role="img" aria-label="Sold price by carat weight"></svg><div id="tip" hidden></div></div>
+  <p class="small soft">Sold price by carat weight. Each step up the price scale is a multiple, not a fixed amount.</p>
+</div></section>
+<section class="band"><div class="in">
+  <h2>The closest past sales</h2>
+  <p class="soft">“Adjusted” is what each sale suggests for your diamond, after allowing for the differences listed.</p>
+  <table class="stack"><thead><tr><th>Diamond</th><th>Sold</th><th>Sold for</th><th>Adjustments</th><th>Adjusted</th></tr></thead><tbody id="comps"></tbody></table>
+</div></section>
+<section class="band"><div class="in two">
+  <div><h2>Add more sales</h2><p>More sales make the estimate better, especially GIA-graded stones and anything over 1.5 carats. Import a CSV of completed sales, not asking prices. Prices should be in US dollars and include any buyer's fee.</p>
+    <div class="row"><input type="file" id="file" accept=".csv,text/csv"><label class="file" for="file">Choose a CSV file</label><button type="button" id="heads">Copy column names</button><button type="button" id="clear" hidden>Remove imported sales</button></div>
+    <p id="imported" class="small gap" role="status"></p>
+    <p class="small soft gap">Imported sales are saved in this browser only. Nothing is uploaded. On a shared computer, remove them when you finish.</p></div>
+  <div><h2>How far to trust it</h2><p id="trust"></p><p class="gap">This is a prototype. Don't buy, sell or insure with it. It estimates sale prices from the data it has, not store prices or insurance replacement value, and it isn't a certified appraisal.</p></div>
+</div></section>
+</main>
+<footer class="band"><div class="in"><p>Provided as is, with no warranty. Estimates only: not an appraisal, and not financial, insurance or legal advice. Not affiliated with GIA or any other grading lab or auction house.</p></div></footer>
+<script>
+'use strict';
+const EDITION = {"sample": true};
+const SALES = [{"date": "2026-07-28", "price": 1010.0, "carat": 0.94, "shape": "round", "color": "J", "clarity": "I1", "lab": "GIA", "report": "", "url": ""}, {"date": "2025-01-03", "price": 2970.0, "carat": 1.08, "shape": "marquise", "color": "D", "clarity": "VS1", "lab": "GIA", "report": "", "url": ""}, {"date": "2026-04-06", "price": 3060.0, "carat": 1.05, "shape": "round", "color": "E", "clarity": "VS2", "lab": "GIA", "report": "", "url": ""}, {"date": "2025-10-04", "price": 2110.0, "carat": 1.0, "shape": "round", "color": "G", "clarity": "VVS2", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-09-11", "price": 8390.0, "carat": 2.64, "shape": "radiant", "color": "I", "clarity": "VVS1", "lab": "", "report": "", "url": ""}, {"date": "2026-04-17", "price": 1410.0, "carat": 0.78, "shape": "oval", "color": "H", "clarity": "VVS1", "lab": "", "report": "", "url": ""}, {"date": "2026-05-18", "price": 8470.0, "carat": 2.64, "shape": "princess", "color": "H", "clarity": "IF", "lab": "", "report": "", "url": ""}, {"date": "2025-03-17", "price": 4220.0, "carat": 2.37, "shape": "round", "color": "J", "clarity": "SI2", "lab": "GIA", "report": "", "url": ""}, {"date": "2025-10-03", "price": 3020.0, "carat": 1.52, "shape": "round", "color": "H", "clarity": "VS2", "lab": "", "report": "", "url": ""}, {"date": "2025-11-20", "price": 6910.0, "carat": 2.99, "shape": "princess", "color": "K", "clarity": "SI1", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-11-24", "price": 720.0, "carat": 0.83, "shape": "oval", "color": "G", "clarity": "I1", "lab": "GIA", "report": "", "url": ""}, {"date": "2025-12-26", "price": 7630.0, "carat": 2.01, "shape": "round", "color": "I", "clarity": "VVS1", "lab": "", "report": "", "url": ""}, {"date": "2024-02-13", "price": 2300.0, "carat": 0.92, "shape": "marquise", "color": "G", "clarity": "VVS1", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-10-22", "price": 2570.0, "carat": 1.26, "shape": "round", "color": "H", "clarity": "SI1", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-05-19", "price": 2930.0, "carat": 1.17, "shape": "round", "color": "J", "clarity": "VVS1", "lab": "GIA", "report": "", "url": ""}, {"date": "2025-01-07", "price": 1810.0, "carat": 0.98, "shape": "cushion", "color": "F", "clarity": "SI1", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-07-31", "price": 230.0, "carat": 0.42, "shape": "round", "color": "I", "clarity": "SI1", "lab": "", "report": "", "url": ""}, {"date": "2026-01-24", "price": 6310.0, "carat": 1.44, "shape": "round", "color": "E", "clarity": "IF", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-02-06", "price": 1700.0, "carat": 0.76, "shape": "emerald", "color": "F", "clarity": "IF", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-07-24", "price": 430.0, "carat": 0.63, "shape": "princess", "color": "H", "clarity": "SI2", "lab": "", "report": "", "url": ""}, {"date": "2025-10-24", "price": 2330.0, "carat": 1.59, "shape": "round", "color": "K", "clarity": "SI2", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-02-07", "price": 7270.0, "carat": 2.7, "shape": "radiant", "color": "G", "clarity": "I1", "lab": "GIA", "report": "", "url": ""}, {"date": "2026-07-01", "price": 2050.0, "carat": 0.99, "shape": "round", "color": "G", "clarity": "VS1", "lab": "GIA", "report": "", "url": ""}, {"date": "2025-10-30", "price": 8480.0, "carat": 2.81, "shape": "cushion", "color": "E", "clarity": "SI2", "lab": "", "report": "", "url": ""}, {"date": "2025-08-09", "price": 3710.0, "carat": 2.07, "shape": "marquise", "color": "D", "clarity": "I1", "lab": "GIA", "report": "", "url": ""}, {"date": "2026-03-29", "price": 8330.0, "carat": 2.73, "shape": "round", "color": "I", "clarity": "VS2", "lab": "", "report": "", "url": ""}, {"date": "2026-08-02", "price": 7180.0, "carat": 2.73, "shape": "round", "color": "J", "clarity": "VS1", "lab": "", "report": "", "url": ""}, {"date": "2025-11-15", "price": 2500.0, "carat": 1.36, "shape": "oval", "color": "E", "clarity": "VS2", "lab": "", "report": "", "url": ""}, {"date": "2025-10-12", "price": 1180.0, "carat": 0.82, "shape": "oval", "color": "F", "clarity": "VS2", "lab": "", "report": "", "url": ""}, {"date": "2024-01-04", "price": 2210.0, "carat": 1.55, "shape": "oval", "color": "J", "clarity": "SI2", "lab": "GIA", "report": "", "url": ""}, {"date": "2026-06-17", "price": 2060.0, "carat": 0.87, "shape": "round", "color": "D", "clarity": "VS2", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-12-04", "price": 1300.0, "carat": 0.9, "shape": "round", "color": "G", "clarity": "VVS2", "lab": "", "report": "", "url": ""}, {"date": "2025-05-15", "price": 4780.0, "carat": 2.51, "shape": "princess", "color": "K", "clarity": "I1", "lab": "GIA", "report": "", "url": ""}, {"date": "2026-02-25", "price": 9590.0, "carat": 1.81, "shape": "round", "color": "F", "clarity": "IF", "lab": "GIA", "report": "", "url": ""}, {"date": "2025-01-25", "price": 7790.0, "carat": 2.67, "shape": "round", "color": "H", "clarity": "SI1", "lab": "", "report": "", "url": ""}, {"date": "2026-05-26", "price": 1140.0, "carat": 0.85, "shape": "round", "color": "J", "clarity": "VS1", "lab": "", "report": "", "url": ""}, {"date": "2025-03-20", "price": 17140.0, "carat": 2.91, "shape": "round", "color": "E", "clarity": "VVS1", "lab": "", "report": "", "url": ""}, {"date": "2026-08-21", "price": 2330.0, "carat": 1.42, "shape": "pear", "color": "K", "clarity": "VVS1", "lab": "", "report": "", "url": ""}, {"date": "2024-06-15", "price": 650.0, "carat": 0.83, "shape": "round", "color": "K", "clarity": "SI2", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-09-21", "price": 550.0, "carat": 0.78, "shape": "round", "color": "I", "clarity": "I1", "lab": "", "report": "", "url": ""}, {"date": "2026-03-16", "price": 7700.0, "carat": 1.76, "shape": "round", "color": "F", "clarity": "IF", "lab": "", "report": "", "url": ""}, {"date": "2024-10-27", "price": 9280.0, "carat": 2.23, "shape": "oval", "color": "E", "clarity": "VS1", "lab": "GIA", "report": "", "url": ""}, {"date": "2026-07-23", "price": 3400.0, "carat": 1.26, "shape": "marquise", "color": "F", "clarity": "IF", "lab": "", "report": "", "url": ""}, {"date": "2025-03-28", "price": 4510.0, "carat": 2.75, "shape": "marquise", "color": "H", "clarity": "I1", "lab": "", "report": "", "url": ""}, {"date": "2026-04-08", "price": 2500.0, "carat": 1.36, "shape": "round", "color": "I", "clarity": "SI1", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-12-24", "price": 5920.0, "carat": 1.98, "shape": "round", "color": "I", "clarity": "VS1", "lab": "GIA", "report": "", "url": ""}, {"date": "2025-01-15", "price": 5650.0, "carat": 2.12, "shape": "round", "color": "E", "clarity": "SI2", "lab": "", "report": "", "url": ""}, {"date": "2026-02-11", "price": 4860.0, "carat": 1.18, "shape": "round", "color": "D", "clarity": "IF", "lab": "GIA", "report": "", "url": ""}, {"date": "2025-08-10", "price": 8750.0, "carat": 2.54, "shape": "marquise", "color": "I", "clarity": "VVS1", "lab": "GIA", "report": "", "url": ""}, {"date": "2025-11-22", "price": 13770.0, "carat": 2.98, "shape": "round", "color": "E", "clarity": "VVS2", "lab": "", "report": "", "url": ""}, {"date": "2024-08-14", "price": 5990.0, "carat": 2.69, "shape": "round", "color": "H", "clarity": "SI2", "lab": "", "report": "", "url": ""}, {"date": "2025-02-13", "price": 1320.0, "carat": 1.14, "shape": "round", "color": "I", "clarity": "I1", "lab": "", "report": "", "url": ""}, {"date": "2026-07-07", "price": 3090.0, "carat": 1.67, "shape": "radiant", "color": "I", "clarity": "VS2", "lab": "GIA", "report": "", "url": ""}, {"date": "2025-09-30", "price": 2260.0, "carat": 1.76, "shape": "pear", "color": "I", "clarity": "SI2", "lab": "", "report": "", "url": ""}, {"date": "2025-09-10", "price": 300.0, "carat": 0.38, "shape": "princess", "color": "E", "clarity": "I1", "lab": "", "report": "", "url": ""}, {"date": "2026-08-08", "price": 5180.0, "carat": 2.45, "shape": "round", "color": "H", "clarity": "I1", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-02-18", "price": 5060.0, "carat": 1.59, "shape": "cushion", "color": "E", "clarity": "VVS2", "lab": "", "report": "", "url": ""}, {"date": "2024-06-10", "price": 1600.0, "carat": 0.74, "shape": "marquise", "color": "H", "clarity": "IF", "lab": "GIA", "report": "", "url": ""}, {"date": "2025-10-20", "price": 8460.0, "carat": 2.33, "shape": "round", "color": "D", "clarity": "SI1", "lab": "GIA", "report": "", "url": ""}, {"date": "2026-09-02", "price": 3040.0, "carat": 1.08, "shape": "emerald", "color": "F", "clarity": "VVS2", "lab": "", "report": "", "url": ""}, {"date": "2025-05-29", "price": 680.0, "carat": 0.65, "shape": "pear", "color": "E", "clarity": "SI1", "lab": "", "report": "", "url": ""}, {"date": "2025-01-19", "price": 1720.0, "carat": 1.41, "shape": "round", "color": "H", "clarity": "I1", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-06-23", "price": 700.0, "carat": 0.75, "shape": "radiant", "color": "H", "clarity": "SI2", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-01-20", "price": 3420.0, "carat": 1.34, "shape": "oval", "color": "D", "clarity": "VS2", "lab": "", "report": "", "url": ""}, {"date": "2024-08-25", "price": 3820.0, "carat": 1.12, "shape": "marquise", "color": "F", "clarity": "VVS1", "lab": "GIA", "report": "", "url": ""}, {"date": "2025-04-08", "price": 990.0, "carat": 0.92, "shape": "round", "color": "K", "clarity": "VVS2", "lab": "", "report": "", "url": ""}, {"date": "2024-04-19", "price": 6830.0, "carat": 2.99, "shape": "pear", "color": "J", "clarity": "SI1", "lab": "", "report": "", "url": ""}, {"date": "2024-02-08", "price": 2010.0, "carat": 1.58, "shape": "round", "color": "H", "clarity": "SI2", "lab": "", "report": "", "url": ""}, {"date": "2026-04-06", "price": 5150.0, "carat": 2.52, "shape": "round", "color": "H", "clarity": "VS2", "lab": "", "report": "", "url": ""}, {"date": "2025-12-16", "price": 9780.0, "carat": 2.55, "shape": "round", "color": "I", "clarity": "VVS1", "lab": "", "report": "", "url": ""}, {"date": "2025-06-15", "price": 210.0, "carat": 0.4, "shape": "round", "color": "K", "clarity": "SI1", "lab": "", "report": "", "url": ""}, {"date": "2024-03-14", "price": 7700.0, "carat": 1.77, "shape": "cushion", "color": "G", "clarity": "IF", "lab": "GIA", "report": "", "url": ""}, {"date": "2025-06-05", "price": 3340.0, "carat": 1.21, "shape": "cushion", "color": "F", "clarity": "VS2", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-01-19", "price": 7380.0, "carat": 2.57, "shape": "round", "color": "G", "clarity": "VS2", "lab": "", "report": "", "url": ""}, {"date": "2026-01-26", "price": 7490.0, "carat": 2.7, "shape": "round", "color": "D", "clarity": "I1", "lab": "", "report": "", "url": ""}, {"date": "2025-02-16", "price": 4660.0, "carat": 2.32, "shape": "radiant", "color": "H", "clarity": "SI2", "lab": "", "report": "", "url": ""}, {"date": "2025-12-08", "price": 320.0, "carat": 0.39, "shape": "oval", "color": "K", "clarity": "VVS1", "lab": "", "report": "", "url": ""}, {"date": "2024-01-19", "price": 1270.0, "carat": 1.06, "shape": "round", "color": "J", "clarity": "SI1", "lab": "GIA", "report": "", "url": ""}, {"date": "2026-05-12", "price": 2090.0, "carat": 1.59, "shape": "oval", "color": "H", "clarity": "SI1", "lab": "", "report": "", "url": ""}, {"date": "2024-03-29", "price": 3390.0, "carat": 1.41, "shape": "marquise", "color": "G", "clarity": "VS2", "lab": "GIA", "report": "", "url": ""}, {"date": "2026-03-12", "price": 310.0, "carat": 0.38, "shape": "round", "color": "H", "clarity": "VVS2", "lab": "", "report": "", "url": ""}, {"date": "2026-06-30", "price": 1310.0, "carat": 0.75, "shape": "round", "color": "G", "clarity": "VS2", "lab": "", "report": "", "url": ""}, {"date": "2024-04-05", "price": 5310.0, "carat": 2.03, "shape": "marquise", "color": "E", "clarity": "SI1", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-11-19", "price": 2170.0, "carat": 0.96, "shape": "radiant", "color": "E", "clarity": "VVS1", "lab": "", "report": "", "url": ""}, {"date": "2026-02-03", "price": 3620.0, "carat": 1.1, "shape": "cushion", "color": "F", "clarity": "VVS1", "lab": "", "report": "", "url": ""}, {"date": "2025-08-30", "price": 380.0, "carat": 0.37, "shape": "marquise", "color": "F", "clarity": "VS1", "lab": "GIA", "report": "", "url": ""}, {"date": "2026-09-01", "price": 2910.0, "carat": 1.18, "shape": "round", "color": "I", "clarity": "VVS2", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-07-23", "price": 980.0, "carat": 0.73, "shape": "round", "color": "H", "clarity": "I1", "lab": "GIA", "report": "", "url": ""}, {"date": "2026-05-08", "price": 3210.0, "carat": 2.45, "shape": "oval", "color": "K", "clarity": "I1", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-10-30", "price": 660.0, "carat": 0.4, "shape": "round", "color": "F", "clarity": "VVS2", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-08-17", "price": 1240.0, "carat": 0.94, "shape": "cushion", "color": "G", "clarity": "SI1", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-04-30", "price": 1570.0, "carat": 0.81, "shape": "round", "color": "F", "clarity": "VS1", "lab": "GIA", "report": "", "url": ""}, {"date": "2026-04-01", "price": 750.0, "carat": 0.82, "shape": "radiant", "color": "I", "clarity": "I1", "lab": "", "report": "", "url": ""}, {"date": "2024-01-06", "price": 1520.0, "carat": 1.36, "shape": "round", "color": "J", "clarity": "I1", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-08-04", "price": 4580.0, "carat": 1.51, "shape": "round", "color": "K", "clarity": "IF", "lab": "", "report": "", "url": ""}, {"date": "2026-09-24", "price": 1350.0, "carat": 0.61, "shape": "round", "color": "D", "clarity": "VVS1", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-01-24", "price": 5620.0, "carat": 2.12, "shape": "round", "color": "F", "clarity": "VS1", "lab": "", "report": "", "url": ""}, {"date": "2025-09-11", "price": 4730.0, "carat": 1.33, "shape": "round", "color": "F", "clarity": "IF", "lab": "GIA", "report": "", "url": ""}, {"date": "2025-07-11", "price": 1240.0, "carat": 1.07, "shape": "oval", "color": "I", "clarity": "SI1", "lab": "GIA", "report": "", "url": ""}, {"date": "2026-09-15", "price": 5950.0, "carat": 2.08, "shape": "cushion", "color": "I", "clarity": "VS2", "lab": "GIA", "report": "", "url": ""}, {"date": "2026-04-28", "price": 4630.0, "carat": 1.75, "shape": "princess", "color": "F", "clarity": "SI1", "lab": "GIA", "report": "", "url": ""}, {"date": "2025-12-29", "price": 840.0, "carat": 0.62, "shape": "emerald", "color": "G", "clarity": "VVS2", "lab": "GIA", "report": "", "url": ""}, {"date": "2026-03-14", "price": 1120.0, "carat": 0.68, "shape": "radiant", "color": "D", "clarity": "SI1", "lab": "", "report": "", "url": ""}, {"date": "2024-10-29", "price": 9850.0, "carat": 2.56, "shape": "round", "color": "F", "clarity": "VS2", "lab": "", "report": "", "url": ""}, {"date": "2026-02-10", "price": 3230.0, "carat": 1.58, "shape": "radiant", "color": "H", "clarity": "VS1", "lab": "", "report": "", "url": ""}, {"date": "2024-12-20", "price": 6660.0, "carat": 2.89, "shape": "round", "color": "H", "clarity": "SI2", "lab": "GIA", "report": "", "url": ""}, {"date": "2026-03-18", "price": 4710.0, "carat": 1.73, "shape": "radiant", "color": "I", "clarity": "VVS1", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-07-25", "price": 7730.0, "carat": 2.76, "shape": "round", "color": "G", "clarity": "VS1", "lab": "", "report": "", "url": ""}, {"date": "2025-06-14", "price": 12900.0, "carat": 2.23, "shape": "pear", "color": "E", "clarity": "VVS1", "lab": "GIA", "report": "", "url": ""}, {"date": "2025-10-07", "price": 4040.0, "carat": 1.72, "shape": "round", "color": "E", "clarity": "SI1", "lab": "", "report": "", "url": ""}, {"date": "2024-04-16", "price": 2480.0, "carat": 0.84, "shape": "pear", "color": "D", "clarity": "IF", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-05-16", "price": 6620.0, "carat": 2.91, "shape": "princess", "color": "I", "clarity": "SI1", "lab": "", "report": "", "url": ""}, {"date": "2025-03-11", "price": 10980.0, "carat": 1.89, "shape": "round", "color": "E", "clarity": "IF", "lab": "GIA", "report": "", "url": ""}, {"date": "2025-07-03", "price": 6700.0, "carat": 2.39, "shape": "cushion", "color": "I", "clarity": "VVS2", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-01-27", "price": 3250.0, "carat": 1.53, "shape": "cushion", "color": "K", "clarity": "VVS2", "lab": "", "report": "", "url": ""}, {"date": "2025-12-01", "price": 4050.0, "carat": 1.87, "shape": "cushion", "color": "G", "clarity": "VS2", "lab": "", "report": "", "url": ""}, {"date": "2026-05-20", "price": 3690.0, "carat": 1.85, "shape": "cushion", "color": "K", "clarity": "SI1", "lab": "GIA", "report": "", "url": ""}, {"date": "2026-05-31", "price": 2310.0, "carat": 1.15, "shape": "round", "color": "K", "clarity": "VS2", "lab": "GIA", "report": "", "url": ""}, {"date": "2024-06-29", "price": 6330.0, "carat": 2.09, "shape": "round", "color": "E", "clarity": "VS1", "lab": "", "report": "", "url": ""}, {"date": "2026-08-23", "price": 10020.0, "carat": 1.49, "shape": "round", "color": "D", "clarity": "IF", "lab": "GIA", "report": "", "url": ""}];
+// Valuation engine: comparable sales, adjusted with a small regression.
+const COLORS = 'DEFGHIJKLMN';
+const CLARITY = {FL:0, IF:0.5, VVS1:1, VVS2:2, VVS:1.5, VS1:3, VS2:4, VS:3.5, SI1:5, SI2:6, SI:5.5, SI3:6.5, I1:7, I2:8, I3:9};
+const FACTORS = ['carat', 'color', 'clarity', 'shape', 'report', 'date'];
+const RIDGE = 0.5, REACH = 1.6;
+
+const colorNum = c => { const p = c.split('/').map(x => COLORS.indexOf(x)); return p.reduce((a, b) => a + b, 0) / p.length; };
+const yearNum = d => { const [y, m, dd] = d.split('-').map(Number); return y + (m - 1) / 12 + (dd - 1) / 365 - 2024; };
+
+// Stone -> numbers the regression can use. First entry is the constant.
+const features = s => [1, Math.log(s.carat), colorNum(s.color), CLARITY[s.clarity], s.shape === 'round' ? 1 : 0, s.lab === 'GIA' ? 1 : 0, yearNum(s.date)];
+
+function solve(A, b) {
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let r = 0; r < n; r++) if (r !== c) {
+      const f = M[r][c] / M[c][c];
+      for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
+    }
+  }
+  return M.map((r, i) => r[n] / r[i]);
+}
+
+const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+
+// How different two stones are: 1 is roughly "one noticeable step apart".
+function distance(a, b) {
+  return Math.hypot((a[1] - b[1]) / 0.25, (a[2] - b[2]) / 2, (a[3] - b[3]) / 1.5, (a[4] - b[4]) * 0.6, (a[5] - b[5]) * 1, (a[6] - b[6]) / 4);
+}
+
+const quantile = (v, q) => { const s = [...v].sort((a, b) => a - b), i = (s.length - 1) * q, l = Math.floor(i); return s[l] + (s[Math.min(l + 1, s.length - 1)] - s[l]) * (i - l); };
+
+function buildModel(sales) {
+  const X = sales.map(features), y = sales.map(s => Math.log(s.price)), k = X[0].length;
+  const A = X[0].map((_, a) => X[0].map((_, b) => X.reduce((s, r) => s + r[a] * r[b], a === b && a ? RIDGE : 0)));
+  const v = X[0].map((_, a) => X.reduce((s, r, i) => s + r[a] * y[i], 0));
+  const w = solve(A, v);
+  const mean = X[0].map((_, a) => X.reduce((s, r) => s + r[a], 0) / X.length);
+  const m = {sales, X, y, w, mean};
+  // Accuracy: hide each sale, refit without it, predict it.
+  m.errors = X.map((x, i) => {
+    const wi = solve(A.map((r, a) => r.map((q, b) => q - x[a] * x[b])), v.map((q, a) => q - x[a] * y[i]));
+    return predict(m, x, wi, i) - y[i];
+  });
+  const pct = m.errors.map(e => Math.abs(Math.exp(e) - 1));
+  m.medianError = quantile(pct, 0.5);
+  m.within25 = pct.filter(e => e <= 0.25).length / pct.length;
+  m.maxCarat = Math.max(...sales.map(s => s.carat));
+  m.minCarat = Math.min(...sales.map(s => s.carat));
+  return m;
+}
+
+// Regression baseline, nudged by how nearby stones actually sold against it.
+function predict(m, x, w, skip = -1) {
+  let sw = 3, sr = 0;
+  m.X.forEach((r, i) => {
+    if (i === skip) return;
+    const g = Math.exp(-0.5 * (distance(x, r) / REACH) ** 2);
+    sw += g; sr += g * (m.y[i] - dot(w, r));
+  });
+  return dot(w, x) + sr / sw;
+}
+
+function valueStone(m, stone, today) {
+  const s = {...stone, date: today}, x = features(s);
+  if (stone.origin !== 'natural') return {ok: false, why: 'origin'};
+  if (!(s.carat > 0)) return {ok: false, why: 'carat'};
+  const comps = m.sales.map((c, i) => {
+    const d = distance(x, m.X[i]);
+    const adj = m.w.map((q, a) => q * (x[a] - m.X[i][a]));
+    return {sale: c, d, adj, adjusted: c.price * Math.exp(adj.reduce((p, q) => p + q, 0))};
+  }).sort((a, b) => a.d - b.d);
+  const close = comps.filter(c => Math.abs(Math.log(c.sale.carat / s.carat)) < 0.3 && Math.abs(colorNum(c.sale.color) - x[2]) <= 2 && Math.abs(CLARITY[c.sale.clarity] - x[3]) <= 2);
+  if (s.carat > m.maxCarat * 1.05 || s.carat < m.minCarat * 0.9) return {ok: false, why: 'size', comps: comps.slice(0, 8), close: close.length};
+  if (close.length < 2) return {ok: false, why: 'few', comps: comps.slice(0, 8), close: close.length};
+  const big = m.sales.filter(c => c.carat >= 1.5).length;
+  const certified = close.filter(c => c.sale.lab === 'GIA').length;
+  let level = close.length >= 20 && certified >= 8 && m.medianError < 0.12 ? 'High' : close.length >= 6 ? 'Medium' : 'Low';
+  if (s.carat >= 1.5 && big < 8) level = 'Low';
+  if (s.lab === 'GIA' && certified < 3) level = 'Low';
+  const spread = quantile(m.errors.map(Math.abs), level === 'Low' ? 0.9 : 0.8);
+  const mid = predict(m, x, m.w);
+  const base = m.mean.map((q, a) => m.w[a] * (x[a] - q));
+  return {ok: true, likely: Math.exp(mid), low: Math.exp(mid - spread), high: Math.exp(mid + spread), level, close: close.length, certified, comps: comps.slice(0, 8),
+    effects: FACTORS.map((f, i) => ({f, pct: Math.exp(base[i + 1]) - 1})), nearby: Math.exp(mid - dot(m.w, x)) - 1, average: Math.exp(dot(m.w, m.mean))};
+}
+{
+const $ = id => document.getElementById(id), KEY = 'diamond-imported-sales-v1', MIN_REAL = 15, MAX_ROWS = 2000, MAX_BYTES = 2e6;
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const usd = n => '$' + Math.round(n).toLocaleString('en-US');
+// Only plain https links are ever shown.
+const safeUrl = v => { try { const u = new URL(String(v ?? '').slice(0, 300)); return u.protocol === 'https:' && !u.username && !u.password ? u.href : ''; } catch { return ''; } };
+const tidy = n => { const s = n < 1000 ? 10 : n < 10000 ? 50 : 100; return usd(Math.round(n / s) * s); };
+const pct = p => (p > 0.0049 ? '+' : p < -0.0049 ? '−' : '') + Math.abs(p * 100).toFixed(0) + '%';
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const now = new Date(), today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+const when = d => { const [y, m] = d.split('-'); return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m - 1] + ' ' + y; };
+const SHAPES = ['round','oval','princess','cushion','emerald','pear','marquise','radiant','heart','asscher','trillion','old european','old mine'];
+const GRADES = ['FL','IF','VVS1','VVS2','VS1','VS2','SI1','SI2','I1','I2','I3'];
+const fill = (id, a, v) => $(id).innerHTML = a.map(x => `<option value="${x}"${x === v ? ' selected' : ''}>${cap(x).replace('european', 'European')}</option>`).join('');
+fill('shape', SHAPES, 'round'); fill('color', [...COLORS], 'G'); fill('clarity', GRADES, 'VS2');
+
+let extra = [], model, last;
+// The sample edition never mixes invented sales with real ones.
+const sampleOnly = () => EDITION.sample && extra.length < MIN_REAL;
+const active = () => EDITION.sample ? (sampleOnly() ? SALES : extra) : [...SALES, ...extra];
+const rebuild = () => { model = buildModel(active()); $('clear').hidden = !extra.length; };
+const read = () => ({carat: parseFloat($('carat').value), shape: $('shape').value, color: $('color').value, clarity: $('clarity').value, lab: $('lab').value, origin: $('origin').value});
+const name = s => `${s.carat.toFixed(2)} ct ${s.shape}, ${s.color}, ${s.clarity}${s.lab && s.lab !== 'other' ? ', ' + s.lab : ''}`;
+
+// Top view of the cut, drawn from an outline and a smaller copy of it.
+function gem(shape) {
+  const P = [], N = 16;
+  const box = (w, h, c) => [[-w+c,-h],[0,-h],[w-c,-h],[w,-h+c],[w,0],[w,h-c],[w-c,h],[0,h],[-w+c,h],[-w,h-c],[-w,0],[-w,-h+c]];
+  const flat = {princess: box(42,42,1), emerald: box(34,48,11), radiant: box(36,46,9), asscher: box(42,42,13), trillion: [[0,-46],[23,-10],[46,34],[16,40],[-16,40],[-46,34],[-23,-10]]}[shape];
+  if (flat) P.push(...flat);
+  else for (let i = 0; i < N; i++) {
+    const t = i / N * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t), q = v => Math.sign(v) * Math.sqrt(Math.abs(v));
+    P.push(shape === 'oval' ? [34*s, -48*c] : shape === 'marquise' ? [25*s*Math.abs(s)**.4, -50*c] : shape === 'pear' ? [35*s*Math.sin(t/2)**.7, -46*c] :
+      shape === 'heart' ? [46*s**3, -(38*c - 15*Math.cos(2*t) - 6*Math.cos(3*t) - 3*Math.cos(4*t))] : shape === 'cushion' || shape === 'old mine' ? [43*q(s)*.98, -43*q(c)*.98] : [48*s, -48*c]);
+  }
+  const I = P.map(([x, y]) => [x * .55, y * .55]), pts = a => a.map(p => p.map(v => v.toFixed(1)).join()).join(' ');
+  const L = P.map((p, i) => { const n = I[(i + 1) % I.length], m = I[i]; return `M${p}L${m}M${p}L${n}`; }).join('');
+  $('gem').innerHTML = `<g fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"><polygon points="${pts(P)}" stroke-width="2"/><polygon points="${pts(I)}" fill="currentColor" fill-opacity=".1"/><path d="${L}" opacity=".6"/></g>`;
+}
+
+function bars(id, rows) {
+  const max = Math.max(.1, ...rows.map(r => Math.abs(r[1])));
+  $(id).innerHTML = rows.map(([t, p]) => { const w = Math.abs(p) / max * 50; return `<div class="bar"><span>${esc(t)}</span><i data-w="${w}" data-n="${p < 0 ? 1 : 0}"></i><b>${pct(p)}</b></div>`; }).join('');
+  for (const e of $(id).querySelectorAll('i')) {
+    const w = +e.dataset.w, neg = e.dataset.n === '1';
+    for (const [k, v] of [['--w', w + '%'], ['--l', (neg ? 50 - w : 50) + '%'], ['--c', neg ? 'var(--dot)' : 'var(--close)'], ['--r', neg ? '4px 0 0 4px' : '0 4px 4px 0']]) e.style.setProperty(k, v);
+  }
+}
+
+function whatIfs(s) {
+  const at = z => Math.exp(predict(model, features({...s, ...z, date: today}), model.w)), base = at({}), out = [];
+  const c = COLORS.indexOf(s.color), k = GRADES.indexOf(s.clarity), add = (t, z) => out.push([t, at(z) / base - 1]);
+  if (c > 0) add(`Color ${COLORS[c-1]}, one better`, {color: COLORS[c-1]});
+  if (c < COLORS.length - 1) add(`Color ${COLORS[c+1]}, one lower`, {color: COLORS[c+1]});
+  if (k > 0) add(`Clarity ${GRADES[k-1]}, one better`, {clarity: GRADES[k-1]});
+  if (k < GRADES.length - 1) add(`Clarity ${GRADES[k+1]}, one lower`, {clarity: GRADES[k+1]});
+  if (s.carat * 1.1 <= model.maxCarat) add(`${(s.carat * 1.1).toFixed(2)} ct, 10% heavier`, {carat: s.carat * 1.1});
+  if (s.carat * .9 >= model.minCarat) add(`${(s.carat * .9).toFixed(2)} ct, 10% lighter`, {carat: s.carat * .9});
+  s.lab === 'GIA' ? add('No GIA report', {lab: ''}) : add('With a GIA report', {lab: 'GIA'});
+  return out;
+}
+
+const WHY = {
+  origin: 'This tool only covers natural, untreated diamonds. Lab-grown and treated stones sell for very different prices and need their own sales data.',
+  carat: 'Enter the carat weight to see an estimate.',
+  size: () => `The sales data only covers about ${model.minCarat.toFixed(2)} to ${model.maxCarat.toFixed(2)} carats, so any figure here would be a guess. Import sales of similar stones to cover this one.`,
+  few: 'Fewer than two similar diamonds are in the sales data, so any figure here would be a guess. Import sales of similar stones to cover this one.'
+};
+const LABEL = {carat: 'Carat', color: 'Color', clarity: 'Clarity', shape: 'Shape', report: 'GIA report', date: 'Sale date'};
+
+function render() {
+  const s = read(), r = last = valueStone(model, s, today); last.stone = s;
+  gem(s.shape);
+  $('lead').hidden = $('rng').hidden = $('per').hidden = $('copy').hidden = !r.ok; $('net').hidden = !r.ok || EDITION.sample;
+  $('likely').className = r.ok ? 'big' : 'big no'; $('copied').textContent = '';
+  $('drivers').hidden = !r.ok;
+  if (r.ok) {
+    $('likely').textContent = tidy(r.likely); $('per').textContent = tidy(r.likely / s.carat) + ' per carat';
+    $('low').textContent = tidy(r.low); $('high').textContent = tidy(r.high); $('conf').textContent = r.level;
+    $('why').textContent = `Based on ${r.close} similar sales, ${r.certified} of them with a GIA report.` + (r.level === 'Low' ? ' That’s thin evidence, so treat this as a rough guide.' : '');
+    $('net').textContent = `The price includes the auction’s buyer’s fee. At a 23% fee, the winning bid would be about ${tidy(r.likely / 1.23)}, and a seller would get that less the auction’s commission.`;
+    bars('effects', [...r.effects.filter(e => e.f !== 'date').map(e => [LABEL[e.f], e.pct]), ['Today’s market', r.effects.find(e => e.f === 'date').pct], ['How similar stones sold', r.nearby]]);
+    bars('whatif', whatIfs(s));
+  } else { $('likely').textContent = r.why === 'carat' ? 'Carat needed' : 'No estimate'; const w = WHY[r.why]; $('why').textContent = typeof w === 'function' ? w() : w; }
+  const list = r.comps || [];
+  $('comps').innerHTML = list.map(c => {
+    const u = safeUrl(c.sale.url) ? `<a href="${esc(safeUrl(c.sale.url))}" target="_blank" rel="noopener noreferrer">${esc(name(c.sale))}</a>` : esc(name(c.sale));
+    const a = FACTORS.map((f, i) => [f, Math.exp(c.adj[i + 1]) - 1]).filter(q => Math.abs(q[1]) >= .005).map(q => LABEL[q[0]] + ' ' + pct(q[1])).join(', ');
+    return `<tr><td data-l="Diamond">${u}</td><td data-l="Sold">${when(c.sale.date)}</td><td data-l="Sold for">${usd(c.sale.price)}</td><td data-l="Adjustments">${a || 'None'}</td><td data-l="Adjusted"><b>${r.ok ? tidy(c.adjusted) : 'Too different'}</b></td></tr>`;
+  }).join('') || '<tr><td colspan="5">Enter a natural, untreated diamond to see similar sales.</td></tr>';
+  draw();
+}
+
+let marks = [];
+function draw() {
+  const W = $('chart').clientWidth, H = 360, L = 58, R = 14, T = 12, B = 28; if (!W) return;
+  const r = last, s = r.stone, all = model.sales, near = new Set((r.comps || []).map(c => c.sale));
+  const xm = Math.max(...all.map(q => q.carat), r.ok ? s.carat : 0) * 1.05, ps = all.map(q => q.price).concat(r.ok ? [r.low, r.high] : []);
+  const lo = Math.log(Math.min(...ps) * .85), hi = Math.log(Math.max(...ps) * 1.15), x = v => L + v / xm * (W - L - R), y = v => H - B - (Math.log(v) - lo) / (hi - lo) * (H - B - T);
+  let g = '';
+  for (const t of [50,100,250,500,1000,2500,5000,10000,25000,50000,100000]) if (Math.log(t) > lo && Math.log(t) < hi) g += `<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${L-8}" y="${y(t)+4}" text-anchor="end">${usd(t)}</text>`;
+  const step = xm > 5 ? 1 : .5; for (let t = step; t < xm; t += step) g += `<text x="${x(t)}" y="${H-B+18}" text-anchor="middle">${t} ct</text>`;
+  marks = all.map(q => ({q, x: x(q.carat), y: y(q.price), n: near.has(q)})).sort((a, b) => a.n - b.n);
+  g += marks.map(m => `<circle cx="${m.x}" cy="${m.y}" r="${m.n ? 6 : 4.5}" fill="var(${m.n ? '--close' : '--dot'})" stroke="var(--bg)" stroke-width="1.5"/>`).join('');
+  if (r.ok) g += `<line x1="${x(s.carat)}" x2="${x(s.carat)}" y1="${y(r.low)}" y2="${y(r.high)}" stroke="var(--hot)" stroke-width="3" stroke-linecap="round"/><circle cx="${x(s.carat)}" cy="${y(r.likely)}" r="9" fill="var(--hot)" stroke="var(--bg)" stroke-width="2"/>`;
+  $('chart').innerHTML = g; $('tip').hidden = true;
+}
+$('chart').addEventListener('pointermove', e => {
+  const b = $('chart').getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top; let m, d = 24;
+  for (const k of marks) { const q = Math.hypot(k.x - px, k.y - py); if (q < d) { d = q; m = k; } }
+  $('tip').hidden = !m; if (!m) return;
+  $('tip').textContent = `${name(m.q)}. ${usd(m.q.price)}, ${when(m.q.date)}`;
+  $('tip').style.left = Math.min(Math.max(0, m.x - 110), b.width - 230) + 'px'; $('tip').style.top = (m.y > 90 ? m.y - 74 : m.y + 14) + 'px';
+});
+$('chart').addEventListener('pointerleave', () => $('tip').hidden = true);
+
+function trust() {
+  const g = model.sales.filter(q => q.lab === 'GIA').length, b = model.sales.filter(q => q.carat >= 1.5).length;
+  const from = sampleOnly() ? 'invented sample sales' : EDITION.sample ? 'sales you imported' : `sales${extra.length ? `, including ${extra.length} you imported` : ''}`;
+  $('trust').textContent = `The tool hides each sale, predicts it from the others and compares. It was typically off by ${(model.medianError * 100).toFixed(0)}%, and ${(model.within25 * 100).toFixed(0)}% of predictions landed within 25% of the listed price. It uses ${model.sales.length} ${from}. ${g} have a GIA report, and ${b} weigh 1.5 carats or more.`;
+  $('intro').textContent = sampleOnly() ? 'Copy the details from the grading report to see how the tool works, then import real sales for real estimates.' : 'Copy the details from the grading report. The estimate comes from similar diamonds that sold.';
+  $('notice').hidden = !sampleOnly();
+  $('noticetext').textContent = `Demo with invented sales. These prices aren’t real. Import at least ${MIN_REAL} real sales to replace them` + (extra.length ? ` (${extra.length} so far).` : '.');
+}
+
+// CSV import
+function parse(t) {
+  const out = []; let row = [], f = '', q = false; t = t.replace(/^\uFEFF/, '');
+  for (let i = 0; i < t.length; i++) { const c = t[i];
+    if (q) { if (c === '"') { if (t[i+1] === '"') { f += c; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && t[i+1] === '\n') i++; row.push(f); f = ''; if (row.some(v => v.trim())) out.push(row); row = []; } else f += c; }
+  row.push(f); if (row.some(v => v.trim())) out.push(row); return out;
+}
+const COLS = {date: ['sale_date','date','sold_date'], price: ['sold_price_usd','price_with_premium_usd','sold_price','price'], carat: ['carat','carats','weight'], shape: ['shape'], color: ['color','colour'], clarity: ['clarity'], lab: ['lab','report_lab'], report: ['report_number'], source: ['source'], url: ['url','link'], status: ['status','price_type'], origin: ['origin'], usable: ['usable_comparable']};
+const text = v => String(v ?? '').slice(0, 300);
+// Every sale goes through here, whether it comes from a file or from browser storage.
+function clean(v) {
+  const s = {date: toDate(text(v.date)), price: Number(text(v.price).replace(/[$,\s]/g, '') || NaN), carat: Number(text(v.carat) || NaN), shape: text(v.shape).toLowerCase().replace(/ (brilliant|cut)( .*)?$/, ''), color: text(v.color).toUpperCase(), clarity: text(v.clarity).toUpperCase().replace(/\s/g, ''), lab: text(v.lab).toUpperCase(), report: text(v.report), source: text(v.source), url: safeUrl(v.url)};
+  if (!s.date || s.date > today) return 'missing or invalid sale date';
+  if (!(s.price > 0 && s.price < 1e9) || !(s.carat > 0 && s.carat < 1000)) return 'missing or impossible price or carat';
+  if (!SHAPES.includes(s.shape)) return 'unknown shape';
+  if (!/^[D-N](\/[D-N])?$/.test(s.color) || !Object.hasOwn(CLARITY, s.clarity)) return 'color or clarity not recognized';
+  return s;
+}
+const idOf = s => s.url || [s.report, s.date, s.price, s.carat, s.shape, s.color, s.clarity].join('|');
+function toDate(v) {
+  let m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (!m) { const u = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (u) m = [0, u[3], u[1], u[2]]; }
+  if (!m || +m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > 31) return ''; return `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
+}
+function importCsv(text) {
+  const rows = parse(text), head = (rows.shift() || []).map(h => h.trim().toLowerCase().replace(/\s+/g, '_')), at = {};
+  for (const k in COLS) at[k] = head.findIndex(h => COLS[k].includes(h));
+  const miss = ['date','price','carat','shape','color','clarity'].filter(k => at[k] < 0);
+  if (miss.length) return `Nothing imported. The file needs these columns: ${miss.map(k => COLS[k][0]).join(', ')}.`;
+  const seen = new Set([...(EDITION.sample ? [] : SALES), ...extra].map(idOf)), skip = {}, bad = k => skip[k] = (skip[k] || 0) + 1; let n = 0;
+  for (const r of rows) {
+    const v = k => at[k] < 0 ? '' : (r[at[k]] || '').trim();
+    if (v('status') && v('status').toLowerCase() !== 'sold') { bad('not marked as sold'); continue; }
+    if (/lab|treat|enhanc|synth/i.test(v('origin'))) { bad('lab-grown or treated'); continue; }
+    if (/^false$/i.test(v('usable'))) { bad('marked unusable'); continue; }
+    const s = clean({date: v('date'), price: v('price'), carat: v('carat'), shape: v('shape'), color: v('color'), clarity: v('clarity'), lab: v('lab'), report: v('report'), source: v('source'), url: v('url')});
+    if (typeof s === 'string') bad(s);
+    else if (seen.has(idOf(s))) bad('already in the data');
+    else if (extra.length >= MAX_ROWS) bad(`over the ${MAX_ROWS.toLocaleString('en-US')}-sale limit`);
+    else { seen.add(idOf(s)); extra.push(s); n++; }
+  }
+  let kept = true; try { localStorage.setItem(KEY, JSON.stringify(extra)); } catch { kept = false; }
+  const why = Object.entries(skip).map(([k, c]) => `${c} ${k}`).join(', ');
+  return `Imported ${n} ${n === 1 ? 'sale' : 'sales'}.` + (why ? ` Skipped: ${why}.` : '') + (n && !kept ? ' This browser won’t save them after you close the page.' : '');
+}
+const refresh = () => { rebuild(); trust(); render(); };
+$('file').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; if (f.size > MAX_BYTES) { e.target.value = ''; $('imported').textContent = 'Nothing imported. The file is over 2 MB.'; return; } const msg = importCsv(await f.text()); e.target.value = ''; refresh(); $('imported').textContent = msg; });
+$('clear').addEventListener('click', () => { extra = []; try { localStorage.removeItem(KEY); } catch {} refresh(); $('imported').textContent = 'Imported sales removed.'; });
+const copy = async (t, id, ok) => { let done = false; try { await navigator.clipboard.writeText(t); done = true; } catch {
+  const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); try { done = document.execCommand('copy'); } catch {} a.remove(); }
+  $(id).textContent = done ? ok : 'Couldn’t copy. Your browser blocked it.'; };
+$('heads').addEventListener('click', () => copy('sale_date,sold_price_usd,carat,shape,color,clarity,lab,report_number,source,url', 'imported', 'Column names copied. Paste them as the first row of your file.'));
+$('copy').addEventListener('click', () => {
+  const s = last.stone, more = [['cut','Cut'],['fluor','Fluorescence'],['polish','Polish'],['symm','Symmetry'],['mm','Measurements (mm)'],['repno','Report number']].filter(([i]) => $(i).value).map(([i, l]) => `${l}: ${$(i).value}`);
+  copy([`Diamond: ${name(s)}, natural`, ...more, ...(sampleOnly() ? ['DEMO ONLY: based on invented sales, not real prices'] : []), `Likely price: ${tidy(last.likely)} (${tidy(last.low)} to ${tidy(last.high)})${EDITION.sample ? '' : ', including buyer’s fee'}`, `Confidence: ${last.level}, from ${last.close} similar sales`, `Estimated ${today}. Prototype estimate, not an appraisal.`].join('\n'), 'copied', 'Copied');
+});
+$('form').addEventListener('submit', e => e.preventDefault());
+$('form').addEventListener('input', render);
+try { const saved = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(saved)) extra = saved.slice(0, MAX_ROWS).map(s => clean(Object(s))).filter(s => typeof s === 'object'); } catch {}
+const ro = new ResizeObserver(draw);
+refresh(); ro.observe($('chart'));
+}
+</script>
+</body>
+</html>

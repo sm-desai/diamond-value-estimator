@@ -1,0 +1,60 @@
+<div id="notice" hidden><p id="noticetext"></p></div>
+<header class="band"><div class="in">
+  <h1>Diamond value estimator</h1>
+  <p id="intro"></p>
+  <div class="tool">
+    <form class="panel" id="form">
+      <div class="fields">
+        <label>Carat<input id="carat" type="number" inputmode="decimal" min="0.01" step="0.01" value="1.00"><small>Weight. Usually the biggest price driver.</small></label>
+        <label>Shape<select id="shape"></select><small>Round is the most common.</small></label>
+        <label>Color<select id="color"></select><small>D is colorless. Later letters look more yellow.</small></label>
+        <label>Clarity<select id="clarity"></select><small>How free of flaws it is. FL is flawless.</small></label>
+        <label>Grading report<select id="lab"><option value="GIA">GIA</option><option value="other">Another lab</option><option value="">None</option></select><small>GIA reports are the most trusted.</small></label>
+        <label>Origin<select id="origin"><option value="natural">Natural</option><option value="lab">Lab-grown</option><option value="treated">Treated or enhanced</option></select><small>Stated on the report.</small></label>
+      </div>
+      <details><summary>More report details</summary>
+        <p class="small soft">Kept with your copied summary. They don't change the estimate yet, because too few past sales list them.</p>
+        <div class="fields">
+          <label>Cut<select id="cut"><option value="">Not entered</option><option>Excellent</option><option>Very good</option><option>Good</option><option>Fair</option><option>Poor</option></select></label>
+          <label>Fluorescence<select id="fluor"><option value="">Not entered</option><option>None</option><option>Faint</option><option>Medium</option><option>Strong</option><option>Very strong</option></select></label>
+          <label>Polish<select id="polish"><option value="">Not entered</option><option>Excellent</option><option>Very good</option><option>Good</option><option>Fair</option><option>Poor</option></select></label>
+          <label>Symmetry<select id="symm"><option value="">Not entered</option><option>Excellent</option><option>Very good</option><option>Good</option><option>Fair</option><option>Poor</option></select></label>
+          <label>Measurements (mm)<input id="mm" placeholder="6.40 x 6.43 x 3.95"></label>
+          <label>Report number<input id="repno" inputmode="numeric"></label>
+        </div>
+      </details>
+    </form>
+    <div class="panel" id="result" aria-live="polite">
+      <div class="top"><div><p id="lead">Likely price</p><div class="big" id="likely"></div><p id="per" class="soft"></p></div><svg id="gem" viewBox="-54 -54 108 108" aria-hidden="true"></svg></div>
+      <div class="rng" id="rng"><div><span>Low</span><b id="low"></b></div><div><span>High</span><b id="high"></b></div><div><span>Confidence</span><b id="conf"></b></div></div>
+      <p id="why"></p>
+      <p id="net" class="small soft"></p>
+      <div class="row push"><button type="button" id="copy">Copy summary</button><span id="copied" class="small" role="status"></span></div>
+    </div>
+  </div>
+</div></header>
+<main>
+<section class="band" id="drivers"><div class="in two">
+  <div><h2>What moves the price</h2><p class="soft">Compared with the average diamond in the sales data.</p><div class="list" id="effects"></div></div>
+  <div><h2>What if one thing changed?</h2><p class="soft">Change in the likely price, everything else the same.</p><div class="list" id="whatif"></div></div>
+</div></section>
+<section class="band"><div class="in">
+  <h2>Where it sits among past sales</h2>
+  <div class="key"><span class="k1">Your diamond, with its range</span><span class="k2">Closest sales</span><span class="k3">Other sales</span></div>
+  <div id="wrap"><svg id="chart" role="img" aria-label="Sold price by carat weight"></svg><div id="tip" hidden></div></div>
+  <p class="small soft">Sold price by carat weight. Each step up the price scale is a multiple, not a fixed amount.</p>
+</div></section>
+<section class="band"><div class="in">
+  <h2>The closest past sales</h2>
+  <p class="soft">“Adjusted” is what each sale suggests for your diamond, after allowing for the differences listed.</p>
+  <table class="stack"><thead><tr><th>Diamond</th><th>Sold</th><th>Sold for</th><th>Adjustments</th><th>Adjusted</th></tr></thead><tbody id="comps"></tbody></table>
+</div></section>
+<section class="band"><div class="in two">
+  <div><h2>Add more sales</h2><p>More sales make the estimate better, especially GIA-graded stones and anything over 1.5 carats. Import a CSV of completed sales, not asking prices. Prices should be in US dollars and include any buyer's fee.</p>
+    <div class="row"><input type="file" id="file" accept=".csv,text/csv"><label class="file" for="file">Choose a CSV file</label><button type="button" id="heads">Copy column names</button><button type="button" id="clear" hidden>Remove imported sales</button></div>
+    <p id="imported" class="small gap" role="status"></p>
+    <p class="small soft gap">Imported sales are saved in this browser only. Nothing is uploaded. On a shared computer, remove them when you finish.</p></div>
+  <div><h2>How far to trust it</h2><p id="trust"></p><p class="gap">This is a prototype. Don't buy, sell or insure with it. It estimates sale prices from the data it has, not store prices or insurance replacement value, and it isn't a certified appraisal.</p></div>
+</div></section>
+</main>
+<footer class="band"><div class="in"><p>Provided as is, with no warranty. Estimates only: not an appraisal, and not financial, insurance or legal advice. Not affiliated with GIA or any other grading lab or auction house.</p></div></footer>
