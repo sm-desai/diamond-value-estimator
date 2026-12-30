@@ -19,7 +19,7 @@ const sampleOnly = () => EDITION.sample && extra.length < MIN_REAL;
 const active = () => EDITION.sample ? (sampleOnly() ? SALES : extra) : [...SALES, ...extra];
 const rebuild = () => { model = buildModel(active()); $('clear').hidden = !extra.length; };
 const read = () => ({carat: parseFloat($('carat').value), shape: $('shape').value, color: $('color').value, clarity: $('clarity').value, lab: $('lab').value, origin: $('origin').value});
-const name = s => `${s.carat.toFixed(2)} ct ${s.shape}, ${s.color}, ${s.clarity}${s.lab && s.lab !== 'other' ? ', ' + s.lab : ''}`;
+const name = s => `${s.carat.toFixed(2)} ct ${s.shape}, ${s.color}, ${s.clarity}${s.lab && !/^other$/i.test(s.lab) ? ', ' + s.lab : ''}`;
 
 // Top view of the cut, drawn from an outline and a smaller copy of it.
 function gem(shape) {
@@ -77,7 +77,7 @@ function render() {
     $('likely').textContent = tidy(r.likely); $('per').textContent = tidy(r.likely / s.carat) + ' per carat';
     $('low').textContent = tidy(r.low); $('high').textContent = tidy(r.high); $('conf').textContent = r.level;
     $('why').textContent = `Based on ${r.close} similar sales, ${r.certified} of them with a GIA report.` + (r.level === 'Low' ? ' That’s thin evidence, so treat this as a rough guide.' : '');
-    $('net').textContent = `The price includes the auction’s buyer’s fee. At a 23% fee, the winning bid would be about ${tidy(r.likely / 1.23)}, and a seller would get that less the auction’s commission.`;
+    $('net').textContent = `Past prices may include an auction buyer’s fee. At a 23% fee, the winning bid would be about ${tidy(r.likely / 1.23)}, and a seller would get that less the auction’s commission.`;
     bars('effects', [...r.effects.filter(e => e.f !== 'date').map(e => [LABEL[e.f], e.pct]), ['Today’s market', r.effects.find(e => e.f === 'date').pct], ['How similar stones sold', r.nearby]]);
     bars('whatif', whatIfs(s));
   } else { $('likely').textContent = r.why === 'carat' ? 'Carat needed' : 'No estimate'; const w = WHY[r.why]; $('why').textContent = typeof w === 'function' ? w() : w; }
@@ -177,7 +177,7 @@ const copy = async (t, id, ok) => { let done = false; try { await navigator.clip
 $('heads').addEventListener('click', () => copy('sale_date,sold_price_usd,carat,shape,color,clarity,lab,report_number,source,url', 'imported', 'Column names copied. Paste them as the first row of your file.'));
 $('copy').addEventListener('click', () => {
   const s = last.stone, more = [['cut','Cut'],['fluor','Fluorescence'],['polish','Polish'],['symm','Symmetry'],['mm','Measurements (mm)'],['repno','Report number']].filter(([i]) => $(i).value).map(([i, l]) => `${l}: ${$(i).value}`);
-  copy([`Diamond: ${name(s)}, natural`, ...more, ...(sampleOnly() ? ['DEMO ONLY: based on invented sales, not real prices'] : []), `Likely price: ${tidy(last.likely)} (${tidy(last.low)} to ${tidy(last.high)})${EDITION.sample ? '' : ', including buyer’s fee'}`, `Confidence: ${last.level}, from ${last.close} similar sales`, `Estimated ${today}. Prototype estimate, not an appraisal.`].join('\n'), 'copied', 'Copied');
+  copy([`Diamond: ${name(s)}, natural`, ...more, ...(sampleOnly() ? ['DEMO ONLY: based on invented sales, not real prices'] : []), `Likely price: ${tidy(last.likely)} (${tidy(last.low)} to ${tidy(last.high)})`, `Confidence: ${last.level}, from ${last.close} similar sales`, `Estimated ${today}. Prototype estimate, not an appraisal.`].join('\n'), 'copied', 'Copied');
 });
 $('form').addEventListener('submit', e => e.preventDefault());
 $('form').addEventListener('input', render);

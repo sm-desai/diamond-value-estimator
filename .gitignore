@@ -15,7 +15,9 @@
 !/src/body.html
 !/src/style.css
 !/src/sample-sales.csv
+!/src/public-sales.csv
 !/tools/
 !/tools/build.py
 !/tools/check.py
 !/tools/make_sample.py
+!/tools/sync.py
